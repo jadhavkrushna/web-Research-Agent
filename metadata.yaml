@@ -1,11 +1,11 @@
-title: web-research-agent
-description: Searches the web for a topic and synthesizes a structured research report
+title: ResearchAI
+description: Conversational AI web research chatbot with cited sources and persistent chat history
 author: ashishpatel26
 language: python
-framework: langgraph
-tags: [research, web-search, rag, langgraph]
+framework: FastAPI, LangGraph
+tags: [research, web-search, chatbot, gemini, fastapi]
 industry: general
 difficulty: intermediate
-llm: gpt-4o-mini
-entrypoint: agent.py
+llm: gemini-2.5-flash
+entrypoint: webapp.py
 requirements: requirements.txt
