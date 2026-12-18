@@ -1,0 +1,14 @@
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Python bytecode and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Generated research reports
+research_report.md
+research_report.txt

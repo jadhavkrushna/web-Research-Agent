@@ -1,0 +1,9 @@
+
+langchain>=0.3.20,<0.4.0
+langchain-core>=0.3.20,<0.4.0
+langchain-google-genai
+langchain-tavily
+langgraph
+google-genai
+ddgs
+python-dotenv
