@@ -1,62 +1,75 @@
-# Web Research Agent
+# ResearchAI
 
-A LangGraph agent that searches the web for any topic and synthesizes a structured research report.
+ResearchAI is a web research chatbot built on the existing Gemini and LangGraph research code. It searches for current sources, answers in a conversational style, links source cards, and saves conversation history in SQLite.
 
-**Framework**: LangGraph  
-**LLM**: GPT-4o-mini (OpenAI)  
-**Search**: Tavily
+## Features
 
-## What it does
+- Responsive chat interface with light and dark themes.
+- Gemini answers grounded in retrieved web results, with numbered citations and clickable source cards.
+- Tavily search first, followed by Bing, DuckDuckGo, and Brave through `ddgs` when needed.
+- Persistent conversations, follow-up context, search, load, and delete controls.
+- Copy and regenerate assistant answers; stop an in-flight request.
+- Markdown rendering for headings, lists, tables, links, and code blocks.
+- Existing command-line research report workflow remains available.
 
-1. Takes a research query
-2. Searches the web using Tavily (5 results)
-3. Synthesizes findings into a structured report (Summary, Key Findings, Sources)
+## Requirements
 
-## Setup
+- Python 3.10 or newer.
+- A Gemini API key. A Tavily API key enables the first-choice search provider; DDGS backends are used as fallbacks.
 
-```bash
+## Setup (PowerShell)
+
+```powershell
+cd C:\path\to\web-research-agent
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
-cp .env.example .env
-# Edit .env and add your API keys
+Copy-Item .env.example .env
+notepad .env
 ```
 
-Get free API keys:
-- OpenAI: https://platform.openai.com/api-keys
-- Tavily: https://app.tavily.com (free tier available)
+Add your credentials to `.env`:
 
-## Run
-
-```bash
-# Default query
-python agent.py
-
-# Custom query
-python agent.py --query "latest advances in quantum computing"
+```env
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-2.5-flash
+TAVILY_API_KEY=your_tavily_api_key
 ```
 
-## Sample Output
+The API keys stay on the Python server and are never sent to the browser. `.env` is excluded by `.gitignore`.
 
-```
-🔍 Researching: latest advances in AI agents 2024
+## Run the chatbot
 
-============================================================
-📄 RESEARCH REPORT
-============================================================
-## Summary
-AI agents have seen significant advances in 2024, with major improvements
-in reasoning, tool use, and multi-agent collaboration...
-
-## Key Findings
-- LangGraph and CrewAI have emerged as leading frameworks for production agents
-- OpenAI's GPT-4o enables real-time multimodal agent interactions
-- ...
-
-## Sources
-- https://...
+```powershell
+python -m uvicorn webapp:app --reload
 ```
 
-## Architecture
+Open <http://127.0.0.1:8000>. The API health check is at <http://127.0.0.1:8000/api/health>.
 
+Conversations are stored in `researchai.sqlite3` beside the app. Delete that file while the server is stopped if you want to reset local chat history.
+
+## API
+
+- `GET /api/health` — service status.
+- `POST /api/conversations` — create an empty conversation.
+- `GET /api/conversations` — list conversations.
+- `GET /api/conversations/{id}` — load a conversation and its messages.
+- `DELETE /api/conversations/{id}` — delete a conversation.
+- `POST /api/chat` — send a message or regenerate the last answer.
+- `POST /api/chat/{request_id}/cancel` — request cancellation of an in-flight turn.
+
+## Command-line report mode
+
+The original CLI remains available and writes Markdown and plain text reports:
+
+```powershell
+python agent.py --query "Future of cloud computing in 2027"
 ```
-User Query → [Search Node] → Tavily Web Search → [Synthesize Node] → GPT-4o → Report
-```
+
+## Project files
+
+- `agent.py` — LangGraph search, Gemini synthesis, and reusable chat answering.
+- `webapp.py` — FastAPI routes and SQLite conversation persistence.
+- `static/` — ResearchAI browser interface.
+- `researchai.sqlite3` — created automatically on first app startup.

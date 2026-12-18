@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,6 +20,8 @@ load_dotenv()
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 DATABASE = ROOT / "researchai.sqlite3"
+CANCEL_EVENTS: dict[str, threading.Event] = {}
+CANCEL_LOCK = threading.Lock()
 
 app = FastAPI(title="ResearchAI", version="1.0.0")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -26,7 +29,9 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 class ChatRequest(BaseModel):
     conversation_id: str | None = None
-    message: str = Field(min_length=1, max_length=10000)
+    request_id: str | None = None
+    message: str = Field(default="", max_length=10000)
+    regenerate: bool = False
 
 
 def utc_now() -> str:
@@ -145,65 +150,103 @@ def delete_conversation(conversation_id: str):
 @app.post("/api/chat")
 def chat(request: ChatRequest):
     message = request.message.strip()
-    if not message:
+    if not request.regenerate and not message:
         raise HTTPException(status_code=422, detail="Message cannot be blank.")
 
     conversation_id = request.conversation_id or str(uuid.uuid4())
+    request_id = request.request_id or str(uuid.uuid4())
+    cancel_event = threading.Event()
+    with CANCEL_LOCK:
+        CANCEL_EVENTS[request_id] = cancel_event
     timestamp = utc_now()
-    with connect_db() as connection:
-        conversation = connection.execute(
-            "SELECT id FROM conversations WHERE id = ?", (conversation_id,)
-        ).fetchone()
-        if conversation is None:
-            if request.conversation_id:
-                raise HTTPException(status_code=404, detail="Conversation not found.")
+    try:
+        with connect_db() as connection:
+            conversation = connection.execute(
+                "SELECT id FROM conversations WHERE id = ?", (conversation_id,)
+            ).fetchone()
+            if conversation is None:
+                if request.conversation_id or request.regenerate:
+                    raise HTTPException(status_code=404, detail="Conversation not found.")
+                connection.execute(
+                    "INSERT INTO conversations(id, title, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                    (conversation_id, message[:72], timestamp, timestamp),
+                )
+
+            all_rows = connection.execute(
+                "SELECT id, role, content FROM messages WHERE conversation_id = ? ORDER BY id",
+                (conversation_id,),
+            ).fetchall()
+            if request.regenerate:
+                last_user_index = next(
+                    (i for i in range(len(all_rows) - 1, -1, -1) if all_rows[i]["role"] == "user"),
+                    None,
+                )
+                if last_user_index is None:
+                    raise HTTPException(status_code=400, detail="There is no answer to regenerate.")
+                message = all_rows[last_user_index]["content"]
+                history = [dict(row) for row in all_rows[:last_user_index]][-12:]
+                connection.execute(
+                    "DELETE FROM messages WHERE conversation_id = ? AND id > ?",
+                    (conversation_id, all_rows[last_user_index]["id"]),
+                )
+            else:
+                history = [dict(row) for row in all_rows[-12:]]
+                connection.execute(
+                    "INSERT INTO messages(conversation_id, role, content, created_at) VALUES (?, 'user', ?, ?)",
+                    (conversation_id, message, timestamp),
+                )
             connection.execute(
-                "INSERT INTO conversations(id, title, created_at, updated_at) VALUES (?, ?, ?, ?)",
-                (conversation_id, message[:72], timestamp, timestamp),
+                "UPDATE conversations SET updated_at = ? WHERE id = ?",
+                (timestamp, conversation_id),
             )
 
-        previous_rows = connection.execute(
-            "SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 12",
-            (conversation_id,),
-        ).fetchall()
-        history = [dict(row) for row in reversed(previous_rows)]
-        connection.execute(
-            "INSERT INTO messages(conversation_id, role, content, created_at) VALUES (?, 'user', ?, ?)",
-            (conversation_id, message, timestamp),
-        )
-        connection.execute(
-            "UPDATE conversations SET updated_at = ? WHERE id = ?",
-            (timestamp, conversation_id),
-        )
+        answer, sources = answer_chat(message, history, cancel_event=cancel_event)
+        if cancel_event.is_set():
+            raise InterruptedError("Response generation was stopped.")
 
-    try:
-        answer, sources = answer_chat(message, history)
+        answer_time = utc_now()
+        with connect_db() as connection:
+            cursor = connection.execute(
+                "INSERT INTO messages(conversation_id, role, content, sources_json, created_at) "
+                "VALUES (?, 'assistant', ?, ?, ?)",
+                (conversation_id, answer, json.dumps(sources), answer_time),
+            )
+            connection.execute(
+                "UPDATE conversations SET updated_at = ? WHERE id = ?",
+                (answer_time, conversation_id),
+            )
+            message_id = cursor.lastrowid
+
+        return {
+            "conversation_id": conversation_id,
+            "request_id": request_id,
+            "message": {
+                "id": message_id,
+                "role": "assistant",
+                "content": answer,
+                "sources": sources,
+                "created_at": answer_time,
+            },
+        }
+    except InterruptedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=502,
             detail=f"ResearchAI could not complete this response: {exc}",
         ) from exc
+    finally:
+        with CANCEL_LOCK:
+            CANCEL_EVENTS.pop(request_id, None)
 
-    answer_time = utc_now()
-    with connect_db() as connection:
-        cursor = connection.execute(
-            "INSERT INTO messages(conversation_id, role, content, sources_json, created_at) "
-            "VALUES (?, 'assistant', ?, ?, ?)",
-            (conversation_id, answer, json.dumps(sources), answer_time),
-        )
-        connection.execute(
-            "UPDATE conversations SET updated_at = ? WHERE id = ?",
-            (answer_time, conversation_id),
-        )
-        message_id = cursor.lastrowid
 
-    return {
-        "conversation_id": conversation_id,
-        "message": {
-            "id": message_id,
-            "role": "assistant",
-            "content": answer,
-            "sources": sources,
-            "created_at": answer_time,
-        },
-    }
+@app.post("/api/chat/{request_id}/cancel")
+def cancel_chat(request_id: str):
+    with CANCEL_LOCK:
+        event = CANCEL_EVENTS.get(request_id)
+        if event is None:
+            return {"stopped": False, "message": "Request is no longer running."}
+        event.set()
+    return {"stopped": True}

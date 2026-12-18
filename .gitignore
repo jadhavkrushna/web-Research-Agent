@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+.env.txt
 
 # Python bytecode and virtual environments
 __pycache__/
@@ -12,3 +13,4 @@ venv/
 # Generated research reports
 research_report.md
 research_report.txt
+researchai.sqlite3

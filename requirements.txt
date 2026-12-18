@@ -7,3 +7,5 @@ langgraph
 google-genai
 ddgs
 python-dotenv
+fastapi>=0.115
+uvicorn[standard]>=0.30

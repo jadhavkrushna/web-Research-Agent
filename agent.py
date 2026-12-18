@@ -187,7 +187,7 @@ def synthesize_report(state: ResearchState) -> ResearchState:
     return {"report": report, "messages": [response] if response else []}
 
 
-def answer_chat(query: str, history: list[dict]) -> tuple[str, list[dict]]:
+def answer_chat(query: str, history: list[dict], cancel_event=None) -> tuple[str, list[dict]]:
     """Research a chat turn and answer it using conversation context."""
     query = query.strip()
     context = "\n".join(
@@ -212,6 +212,8 @@ def answer_chat(query: str, history: list[dict]) -> tuple[str, list[dict]]:
             search_query = f"{last_user}\nFollow-up: {query}"
 
     search_state = search_web({"query": search_query})
+    if cancel_event and cancel_event.is_set():
+        raise InterruptedError("Response generation was stopped.")
     results = search_state.get("search_results", [])
     results_text = "\n\n".join(
         f"[{index}] {item['title']}\nURL: {item['url']}\n"
@@ -250,6 +252,8 @@ def answer_chat(query: str, history: list[dict]) -> tuple[str, list[dict]]:
         ),
     ]
     response = llm.invoke(messages)
+    if cancel_event and cancel_event.is_set():
+        raise InterruptedError("Response generation was stopped.")
     answer = response.content
     if not isinstance(answer, str):
         answer = str(answer)
