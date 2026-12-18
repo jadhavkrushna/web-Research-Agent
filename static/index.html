@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fa">
+  <title>ResearchAI — Web Research Chat</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Conversation sidebar">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">R</div>
+        <div class="brand-name">Research<span>AI</span></div>
+        <button class="icon-button mobile-close" id="closeSidebar" aria-label="Close menu">×</button>
+      </div>
+      <button class="new-chat-button" id="newChat"><span>＋</span> New chat</button>
+      <label class="search-box"><span aria-hidden="true">⌕</span><input id="conversationSearch" type="search" placeholder="Search conversations" aria-label="Search conversations"></label>
+      <div class="history-heading">RECENT</div>
+      <nav id="conversationList" class="conversation-list" aria-label="Recent conversations"></nav>
+      <div class="sidebar-bottom">
+        <button class="sidebar-action" id="settingsButton"><span class="action-icon">⚙</span> Settings</button>
+        <button class="sidebar-action" id="themeToggle"><span class="action-icon" id="themeIcon">☾</span><span id="themeLabel">Dark mode</span></button>
+        <div class="profile-row"><div class="avatar">R</div><div class="profile-copy"><strong>ResearchAI</strong><small>Personal workspace</small></div><span class="profile-dots">•••</span></div>
+      </div>
+    </aside>
+    <div class="mobile-scrim" id="mobileScrim"></div>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <button class="icon-button menu-button" id="openSidebar" aria-label="Open menu">☰</button>
+        <div class="topbar-title"><span class="mobile-brand">ResearchAI</span><span class="model-pill"><span class="status-dot"></span> Gemini Research</span></div>
+        <button class="icon-button clear-button" id="clearConversation" aria-label="Clear conversation" title="Clear conversation">⌫</button>
+      </header>
+
+      <section class="chat-scroll" id="chatScroll" aria-live="polite">
+        <div class="welcome" id="welcome">
+          <div class="welcome-orb"><span>R</span></div>
+          <p class="eyebrow">YOUR RESEARCH ASSISTANT</p>
+          <h1>What would you like<br class="desktop-break"> to research today?</h1>
+          <p class="welcome-subtitle">Ask anything. Get thoughtful answers grounded in current web sources.</p>
+          <div class="prompt-grid">
+            <button class="prompt-card" data-prompt="What are the most important AI research developments this year?"><span class="prompt-icon purple">✳</span><span><strong>Explore a new topic</strong><small>What’s changing in AI research?</small></span><span class="prompt-arrow">↗</span></button>
+            <button class="prompt-card" data-prompt="Compare the leading cloud platforms for a growing business."><span class="prompt-icon blue">◫</span><span><strong>Compare options</strong><small>Find the right cloud platform</small></span><span class="prompt-arrow">↗</span></button>
+            <button class="prompt-card" data-prompt="What are the latest cybersecurity threats businesses should know about?"><span class="prompt-icon orange">⌁</span><span><strong>Understand a trend</strong><small>What’s new in cybersecurity?</small></span><span class="prompt-arrow">↗</span></button>
+            <button class="prompt-card" data-prompt="Explain a complex technology in simple terms."><span class="prompt-icon green">◇</span><span><strong>Learn something</strong><small>Make a complex idea clear</small></span><span class="prompt-arrow">↗</span></button>
+          </div>
+        </div>
+        <div class="message-list" id="messageList"></div>
+      </section>
+
+      <div class="composer-wrap">
+        <form class="composer" id="chatForm">
+          <textarea id="messageInput" rows="1" placeholder="Ask a research question..." aria-label="Message ResearchAI"></textarea>
+          <div class="composer-footer"><span class="composer-hint">ResearchAI can make mistakes. Verify important information.</span><button class="send-button" id="sendButton" type="submit" aria-label="Send message"><span>↑</span></button></div>
+        </form>
+        <p class="composer-caption">Web research powered by curated sources and Gemini</p>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="settingsDialog" class="settings-dialog">
+    <div class="dialog-head"><div><p class="eyebrow">PREFERENCES</p><h2>Settings</h2></div><button class="icon-button" id="closeSettings" aria-label="Close settings">×</button></div>
+    <div class="settings-row"><div><strong>Appearance</strong><small>Choose a comfortable reading theme.</small></div><button class="setting-select" id="dialogTheme">Light</button></div>
+    <div class="settings-row"><div><strong>Research sources</strong><small>Search results are linked beneath AI responses.</small></div><span class="setting-value">Web search</span></div>
+    <div class="settings-row"><div><strong>Conversation history</strong><small>Stored locally in this project’s SQLite database.</small></div><span class="setting-value">On this server</span></div>
+  </dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
